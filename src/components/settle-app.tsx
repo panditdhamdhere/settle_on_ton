@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { fromUnits, toUnits } from "@ston-fi/sdk";
+import { CHAIN } from "@tonconnect/sdk";
 import {
   TonConnectButton,
   useTonAddress,
   useTonConnectUI,
+  useTonWallet,
 } from "@tonconnect/ui-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -38,6 +40,7 @@ function initialTestnetToKey(): string {
 
 export function SettleApp() {
   const wallet = useTonAddress();
+  const tonWallet = useTonWallet();
   const [tonConnectUI] = useTonConnectUI();
 
   const [network, setNetwork] = useState<TonNetwork>(getDefaultTonNetwork);
@@ -59,6 +62,16 @@ export function SettleApp() {
   const tonClient = useMemo(
     () => createTonClient(network),
     [network],
+  );
+
+  const expectedTonChain =
+    network === "testnet" ? CHAIN.TESTNET : CHAIN.MAINNET;
+  const walletChainMismatch = useMemo(
+    () =>
+      Boolean(wallet) &&
+      tonWallet != null &&
+      String(tonWallet.account.chain) !== String(expectedTonChain),
+    [expectedTonChain, tonWallet, wallet],
   );
 
   useEffect(() => {
@@ -219,6 +232,15 @@ export function SettleApp() {
   const runSwap = useCallback(async () => {
     if (!quote || !wallet || !fromAsset || !toAsset) return;
 
+    if (walletChainMismatch) {
+      setQuoteError(
+        network === "testnet"
+          ? "Wallet is not on testnet. Switch Tonkeeper (or your wallet) to testnet and reconnect."
+          : "Wallet is not on mainnet. Switch your wallet to mainnet and reconnect.",
+      );
+      return;
+    }
+
     if (quote.mode === "testnet") {
       if (!isSupportedTestnetRoute(fromKey, toKey)) {
         setQuoteError(TESTNET_ROUTE_HINT);
@@ -283,6 +305,8 @@ export function SettleApp() {
     tonClient,
     tonConnectUI,
     wallet,
+    walletChainMismatch,
+    network,
   ]);
 
   const testnetRouteOk =
@@ -423,6 +447,32 @@ export function SettleApp() {
           </div>
         )}
 
+        {walletChainMismatch && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-orange-500/35 bg-orange-950/30 px-4 py-3 text-[13px] leading-relaxed text-orange-100 backdrop-blur-sm"
+          >
+            <span className="font-semibold text-orange-50">
+              Wallet chain does not match Settle.
+            </span>{" "}
+            This UI is on{" "}
+            <strong className="font-semibold text-orange-50">{network}</strong>,
+            but your wallet reports{" "}
+            <strong className="font-semibold text-orange-50">
+              {String(tonWallet?.account.chain) === String(CHAIN.TESTNET)
+                ? "testnet"
+                : String(tonWallet?.account.chain) === String(CHAIN.MAINNET)
+                  ? "mainnet"
+                  : `chain ${String(tonWallet?.account.chain)}`}
+            </strong>
+            . Swaps would hit the wrong contracts or RPC and often fail with exit code{" "}
+            <code className="rounded bg-black/35 px-1 py-0.5 font-mono text-[12px]">
+              9
+            </code>
+            . Switch the wallet network and reconnect.
+          </div>
+        )}
+
         <section className="rounded-[1.35rem] border border-white/[0.09] bg-white/[0.035] p-1 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl xl:sticky xl:top-0">
           <div className="rounded-[1.15rem] bg-gradient-to-b from-white/[0.06] to-transparent p-[1px]">
             <div className="rounded-[1.1rem] bg-zinc-950/55 px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
@@ -540,7 +590,8 @@ export function SettleApp() {
                   disabled={
                     busy !== null ||
                     !assets.length ||
-                    !testnetRouteOk
+                    !testnetRouteOk ||
+                    walletChainMismatch
                   }
                   onClick={() => void runQuote()}
                   className="relative w-full overflow-hidden rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-600 py-3.5 text-[15px] font-semibold text-emerald-950 shadow-[0_16px_40px_-12px_rgba(16,185,129,0.55)] transition hover:brightness-[1.05] disabled:cursor-not-allowed disabled:opacity-35"
@@ -596,7 +647,8 @@ export function SettleApp() {
                     !wallet ||
                     busy !== null ||
                     !testnetRouteOk ||
-                    testnetQuoteMismatch
+                    testnetQuoteMismatch ||
+                    walletChainMismatch
                   }
                   onClick={() => void runSwap()}
                   className="w-full rounded-xl border border-white/15 bg-white/[0.06] py-3.5 text-[15px] font-semibold text-zinc-100 shadow-inner shadow-black/30 backdrop-blur-sm transition hover:border-emerald-500/35 hover:bg-emerald-500/10 hover:text-emerald-50 disabled:cursor-not-allowed disabled:opacity-35"

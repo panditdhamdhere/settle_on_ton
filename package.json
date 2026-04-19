@@ -12,6 +12,7 @@
     "@ston-fi/api": "^0.32.0",
     "@ston-fi/sdk": "^2.7.0",
     "@ton/ton": "^16.2.4",
+    "@tonconnect/sdk": "^3.4.1",
     "@tonconnect/ui-react": "^2.4.4",
     "buffer": "^6.0.3",
     "next": "16.2.4",
