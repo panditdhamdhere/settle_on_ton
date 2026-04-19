@@ -27,7 +27,7 @@ Edit `.env.local` if needed:
 
 | Variable | Purpose |
 |----------|---------|
-| `NEXT_PUBLIC_TON_NETWORK` | `testnet` (default) or `mainnet` |
+| `NEXT_PUBLIC_TON_NETWORK` | First-visit default: `testnet` or `mainnet` (the **Testnet / Mainnet** control on `/swap` saves to `localStorage` and overrides on the next visit) |
 | `NEXT_PUBLIC_APP_URL` | Origin for TonConnect (use your deployed URL on Vercel) |
 | `NEXT_PUBLIC_TONCENTER_API_KEY` | Optional Toncenter quota |
 | `NEXT_PUBLIC_TON_HTTP_ENDPOINT` | Optional custom TON HTTP JSON-RPC |

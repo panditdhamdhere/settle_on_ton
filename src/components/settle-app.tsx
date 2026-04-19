@@ -17,10 +17,14 @@ import {
 import {
   createStonApiClient,
   createTonClient,
-  getTonNetwork,
+  getDefaultTonNetwork,
+  readStoredTonNetwork,
+  type TonNetwork,
+  writeStoredTonNetwork,
 } from "@/lib/ston/network";
 import { TESTNET_STON_ASSETS } from "@/lib/ston/testnet-assets";
 import type { AppAsset, SwapQuote } from "@/lib/ston/types";
+import { AppBackground } from "@/components/app-background";
 
 function initialTestnetToKey(): string {
   const firstJetton = TESTNET_STON_ASSETS.find((a) => a.kind === "Jetton");
@@ -31,26 +35,55 @@ export function SettleApp() {
   const wallet = useTonAddress();
   const [tonConnectUI] = useTonConnectUI();
 
-  const network = useMemo(() => getTonNetwork(), []);
+  const [network, setNetwork] = useState<TonNetwork>(getDefaultTonNetwork);
+
+  const [mainnetAssets, setMainnetAssets] = useState<AppAsset[]>([]);
+  const assets =
+    network === "testnet" ? TESTNET_STON_ASSETS : mainnetAssets;
+
+  const [assetsError, setAssetsError] = useState<string | null>(null);
+  const [fromKey, setFromKey] = useState("ton");
+  const [toKey, setToKey] = useState("");
+  const [amountIn, setAmountIn] = useState("1");
+  const [slippage, setSlippage] = useState("0.01");
+  const [quote, setQuote] = useState<SwapQuote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"quote" | "swap" | null>(null);
+
   const stonApi = useMemo(() => createStonApiClient(), []);
   const tonClient = useMemo(
     () => createTonClient(network),
     [network],
   );
 
-  const [assets, setAssets] = useState<AppAsset[]>(() =>
-    network === "testnet" ? TESTNET_STON_ASSETS : [],
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time localStorage restore after mount (unavailable on server) */
+    const stored = readStoredTonNetwork();
+    if (!stored) return;
+    setNetwork(stored);
+    if (stored === "testnet") {
+      setFromKey("ton");
+      setToKey(initialTestnetToKey());
+      setAssetsError(null);
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  const applyNetwork = useCallback(
+    (next: TonNetwork) => {
+      if (next === network) return;
+      setNetwork(next);
+      writeStoredTonNetwork(next);
+      setQuote(null);
+      setQuoteError(null);
+      if (next === "testnet") {
+        setFromKey("ton");
+        setToKey(initialTestnetToKey());
+        setAssetsError(null);
+      }
+    },
+    [network],
   );
-  const [assetsError, setAssetsError] = useState<string | null>(null);
-  const [fromKey, setFromKey] = useState<string>("ton");
-  const [toKey, setToKey] = useState<string>(() =>
-    network === "testnet" ? initialTestnetToKey() : "",
-  );
-  const [amountIn, setAmountIn] = useState("1");
-  const [slippage, setSlippage] = useState("0.01");
-  const [quote, setQuote] = useState<SwapQuote | null>(null);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"quote" | "swap" | null>(null);
 
   useEffect(() => {
     if (network !== "mainnet") return;
@@ -58,6 +91,7 @@ export function SettleApp() {
     let cancelled = false;
     (async () => {
       try {
+        setAssetsError(null);
         const list = await stonApi.getAssets();
         if (cancelled) return;
         const usable = list
@@ -79,7 +113,7 @@ export function SettleApp() {
           decimals: a.decimals,
         }));
 
-        setAssets(mapped);
+        setMainnetAssets(mapped);
         const ton = mapped.find((a) => a.kind === "Ton");
         const defaultTo =
           mapped.find((a) => a.symbol === "USDT") ??
@@ -223,178 +257,297 @@ export function SettleApp() {
         })()
       : null;
 
-  const networkLabel =
-    network === "testnet" ? "TON testnet" : "TON mainnet";
+  const inputClass =
+    "w-full cursor-pointer rounded-xl border border-white/10 bg-zinc-950/70 px-4 py-3.5 text-[15px] leading-snug text-zinc-100 shadow-inner shadow-black/30 outline-none transition placeholder:text-zinc-600 focus:border-emerald-500/45 focus:ring-2 focus:ring-emerald-500/15";
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-lg flex-col gap-8 px-4 pb-14 pt-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <Link
-          href="/"
-          className="group flex items-center gap-3 rounded-xl outline-none ring-emerald-500/40 ring-offset-2 ring-offset-zinc-950 transition hover:text-emerald-400 focus-visible:ring-2"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-700 text-sm font-bold text-emerald-950 shadow-md shadow-emerald-900/50 transition group-hover:from-emerald-300 group-hover:to-emerald-600">
-            S
-          </span>
-          <div className="text-left leading-tight">
-            <span className="block text-base font-semibold tracking-tight text-white">
-              Settle
-            </span>
-            <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-zinc-500">
-              ← Landing
-            </span>
-          </div>
-        </Link>
-        <TonConnectButton />
-      </div>
+    <div className="relative min-h-screen overflow-hidden bg-zinc-950">
+      <AppBackground />
 
-      <header className="space-y-3">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-emerald-500/90">
-          STON.fi · {networkLabel}
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-50 md:text-3xl">
-          Swap route
-        </h1>
-        <p className="text-sm leading-relaxed text-zinc-400">
-          Pay from the token you already hold—route the trade through STON.fi so
-          the other side receives the asset they actually want. Connect a wallet,
-          get a quote, confirm the swap.
-        </p>
-        {network === "testnet" && (
-          <p className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            Testnet: use Tonkeeper (or your wallet) in{" "}
-            <strong className="font-semibold">testnet mode</strong>. The STON REST
-            API only simulates mainnet—here we use the{" "}
-            <strong className="font-semibold">official STON testnet router</strong>{" "}
-            with a conservative <code className="text-amber-200">minAsk</code>{" "}
-            (see docs). Fund your wallet from a testnet faucet; swap small amounts.
-          </p>
-        )}
-      </header>
-
-      {assetsError && (
-        <p className="rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-sm text-red-200">
-          {assetsError}
-        </p>
-      )}
-
-      <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 shadow-xl backdrop-blur">
-        <div className="grid gap-2">
-          <label className="text-xs font-medium text-zinc-500">You pay</label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <select
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-600"
-              value={fromKey}
-              onChange={(e) => setFromKey(e.target.value)}
-            >
-              {assets.map((a) => (
-                <option key={a.key} value={a.key}>
-                  {a.symbol}
-                  {a.displayName ? ` · ${a.displayName}` : ""}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              inputMode="decimal"
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-600 sm:max-w-[140px]"
-              value={amountIn}
-              onChange={(e) => setAmountIn(e.target.value)}
-              placeholder="0.0"
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-2">
-          <label className="text-xs font-medium text-zinc-500">They receive</label>
-          <select
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-600"
-            value={toKey}
-            onChange={(e) => setToKey(e.target.value)}
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-[28rem] flex-col px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+        <nav className="mb-10 flex items-center justify-between gap-4">
+          <Link
+            href="/"
+            className="group flex items-center gap-3.5 rounded-2xl outline-none ring-emerald-500/30 ring-offset-2 ring-offset-zinc-950 transition focus-visible:ring-2"
           >
-            {assets.map((a) => (
-              <option key={`to-${a.key}`} value={a.key}>
-                {a.symbol}
-                {a.displayName ? ` · ${a.displayName}` : ""}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid gap-2">
-          <label className="text-xs font-medium text-zinc-500">
-            Slippage tolerance (mainnet quotes only; ignored on testnet prep)
-          </label>
-          <input
-            type="text"
-            className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-600"
-            value={slippage}
-            onChange={(e) => setSlippage(e.target.value)}
-          />
-        </div>
-
-        <button
-          type="button"
-          disabled={busy !== null || !assets.length}
-          onClick={() => void runQuote()}
-          className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {busy === "quote" ? "Getting quote…" : "Prepare quote"}
-        </button>
-
-        {quoteError && (
-          <p className="text-sm text-red-400">{quoteError}</p>
-        )}
-
-        {receivePreview !== null && toAsset && (
-          <div className="rounded-xl border border-zinc-700/80 bg-zinc-950/80 px-4 py-3 text-sm">
-            <p className="text-zinc-500">Estimated received (mainnet API)</p>
-            <p className="mt-1 font-mono text-lg text-emerald-400">
-              {receivePreview} {toAsset.symbol}
-            </p>
-            {quote?.mode === "mainnet" && (
-              <p className="mt-2 text-xs text-zinc-500">
-                Price impact (API): {quote.simulation.priceImpact}
-              </p>
-            )}
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-300 via-emerald-500 to-teal-700 text-base font-bold text-emerald-950 shadow-lg shadow-emerald-950/40 ring-1 ring-white/15 transition group-hover:shadow-emerald-500/30">
+              S
+            </span>
+            <div className="min-w-0 text-left">
+              <span className="block truncate text-[1.05rem] font-semibold tracking-tight text-white">
+                Settle
+              </span>
+              <span className="text-[11px] font-medium tracking-wide text-zinc-500 transition group-hover:text-emerald-400/90">
+                Back to landing
+              </span>
+            </div>
+          </Link>
+          <div className="settle-tonconnect shrink-0">
+            <TonConnectButton />
           </div>
-        )}
+        </nav>
 
-        {quote?.mode === "testnet" && (
-          <div className="rounded-xl border border-amber-700/60 bg-amber-950/30 px-4 py-3 text-sm text-amber-100">
-            <p className="font-medium text-amber-50">Testnet quote</p>
-            <p className="mt-1 text-xs leading-relaxed text-amber-200/90">
-              Output amount is not simulated (no STON REST API on testnet). The
-              transaction uses the documented CPI router +{" "}
-              <code className="text-amber-100">minAsk = 1</code> unit like STON’s
-              examples—only try with small balances you are willing to lose if a
-              pool is empty.
-            </p>
+        <header className="mb-8 space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300/95">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+              STON.fi
+            </span>
+            <div
+              role="group"
+              aria-label="TON network"
+              className="inline-flex rounded-full bg-zinc-900/95 p-1 shadow-inner shadow-black/50 ring-1 ring-white/10"
+            >
+              <button
+                type="button"
+                aria-pressed={network === "testnet"}
+                onClick={() => applyNetwork("testnet")}
+                className={
+                  network === "testnet"
+                    ? "rounded-full bg-gradient-to-r from-emerald-500/35 to-teal-600/25 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-100 shadow-sm ring-1 ring-emerald-500/35"
+                    : "rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 transition hover:text-zinc-300"
+                }
+              >
+                Testnet
+              </button>
+              <button
+                type="button"
+                aria-pressed={network === "mainnet"}
+                onClick={() => applyNetwork("mainnet")}
+                className={
+                  network === "mainnet"
+                    ? "rounded-full bg-gradient-to-r from-emerald-500/35 to-teal-600/25 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-100 shadow-sm ring-1 ring-emerald-500/35"
+                    : "rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 transition hover:text-zinc-300"
+                }
+              >
+                Mainnet
+              </button>
+            </div>
           </div>
-        )}
-
-        <button
-          type="button"
-          disabled={!quote || !wallet || busy !== null}
-          onClick={() => void runSwap()}
-          className="w-full rounded-xl border border-zinc-600 py-3 text-sm font-semibold text-zinc-100 transition hover:border-emerald-500 hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {busy === "swap" ? "Confirm in wallet…" : "Swap in wallet"}
-        </button>
-
-        {!wallet && (
-          <p className="text-center text-xs text-zinc-500">
-            Connect a wallet to sign the swap on STON.fi.
+          <h1 className="bg-gradient-to-b from-white via-zinc-100 to-zinc-500 bg-clip-text text-3xl font-semibold leading-[1.15] tracking-tight text-transparent sm:text-[2rem]">
+            Cross-token swap
+          </h1>
+          <p className="max-w-prose text-[15px] leading-relaxed text-zinc-400">
+            Spend the asset in your wallet; settlement is routed through STON.fi
+            so your counterparty can receive a different token on TON.
           </p>
-        )}
-      </section>
+          {network === "testnet" && (
+            <div className="rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-950/50 to-zinc-950/40 p-4 shadow-lg shadow-black/30 backdrop-blur-sm">
+              <p className="text-[13px] font-semibold tracking-wide text-amber-100">
+                Testnet checklist
+              </p>
+              <ul className="mt-2 list-inside list-disc space-y-1.5 text-[13px] leading-relaxed text-amber-100/85 marker:text-amber-500/90">
+                <li>
+                  Switch Tonkeeper (or your wallet) to{" "}
+                  <strong className="font-semibold text-amber-50">
+                    testnet mode
+                  </strong>
+                  .
+                </li>
+                <li>
+                  STON REST quotes are mainnet-only—this build uses the documented
+                  test CPI router with minimal{" "}
+                  <code className="rounded bg-black/40 px-1 py-0.5 font-mono text-[12px] text-amber-200">
+                    minAsk
+                  </code>
+                  . Use small amounts.
+                </li>
+              </ul>
+            </div>
+          )}
+        </header>
 
-      <footer className="text-center text-xs text-zinc-600">
-        {network === "mainnet"
-          ? "Quotes and routing come from the STON.fi API (mainnet)."
-          : "Testnet uses hardcoded STON DEX v2.1 contracts from official docs — not the REST API."}{" "}
-        Always verify amounts in your wallet before confirming.
-      </footer>
+        {assetsError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-2xl border border-red-500/35 bg-red-950/35 px-4 py-3 text-[13px] text-red-100 backdrop-blur-sm"
+          >
+            {assetsError}
+          </div>
+        )}
+
+        <section className="rounded-[1.35rem] border border-white/[0.09] bg-white/[0.035] p-1 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
+          <div className="rounded-[1.15rem] bg-gradient-to-b from-white/[0.06] to-transparent p-[1px]">
+            <div className="rounded-[1.1rem] bg-zinc-950/55 px-4 pb-6 pt-5 sm:px-6">
+              <div className="mb-6 flex items-center justify-between gap-3 border-b border-white/[0.06] pb-5">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-500">
+                    Route
+                  </p>
+                  <p className="mt-0.5 text-sm font-medium text-zinc-300">
+                    Configure legs
+                  </p>
+                </div>
+                <div className="flex gap-1 rounded-full bg-zinc-900/80 p-1 ring-1 ring-white/5">
+                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-300/95">
+                    1 Quote
+                  </span>
+                  <span className="rounded-full px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-zinc-600">
+                    2 Sign
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                <div className="space-y-2">
+                  <label className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+                      You send
+                    </span>
+                    <span className="text-[11px] text-zinc-600">Amount</span>
+                  </label>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                    <select
+                      className={`${inputClass} settle-select sm:min-w-0 sm:flex-1`}
+                      value={fromKey}
+                      onChange={(e) => setFromKey(e.target.value)}
+                    >
+                      {assets.map((a) => (
+                        <option key={a.key} value={a.key}>
+                          {a.symbol}
+                          {a.displayName ? ` · ${a.displayName}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      className={`${inputClass} tabular-nums sm:w-[8.5rem]`}
+                      value={amountIn}
+                      onChange={(e) => setAmountIn(e.target.value)}
+                      placeholder="0.00"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-center py-0.5" aria-hidden>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-zinc-900/90 text-emerald-500/90 shadow-inner shadow-black/40 ring-1 ring-emerald-500/10">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      className="h-5 w-5"
+                      aria-hidden
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M10 3a.75.75 0 0 1 .75.75v10.19l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3.75 3.75a.75.75 0 0 1-1.06 0l-3.75-3.75a.75.75 0 1 1 1.06-1.06l2.47 2.47V3.75A.75.75 0 0 1 10 3Z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+                    They receive
+                  </label>
+                  <select
+                    className={`${inputClass} settle-select`}
+                    value={toKey}
+                    onChange={(e) => setToKey(e.target.value)}
+                  >
+                    {assets.map((a) => (
+                      <option key={`to-${a.key}`} value={a.key}>
+                        {a.symbol}
+                        {a.displayName ? ` · ${a.displayName}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+                    Slippage{" "}
+                    <span className="font-normal normal-case tracking-normal text-zinc-600">
+                      (mainnet simulation)
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    className={`${inputClass} tabular-nums`}
+                    value={slippage}
+                    onChange={(e) => setSlippage(e.target.value)}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy !== null || !assets.length}
+                  onClick={() => void runQuote()}
+                  className="relative w-full overflow-hidden rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-600 py-3.5 text-[15px] font-semibold text-emerald-950 shadow-[0_16px_40px_-12px_rgba(16,185,129,0.55)] transition hover:brightness-[1.05] disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <span className="relative z-10">
+                    {busy === "quote" ? "Fetching quote…" : "Prepare quote"}
+                  </span>
+                </button>
+
+                {quoteError && (
+                  <p className="rounded-xl border border-red-500/30 bg-red-950/25 px-3 py-2.5 text-[13px] text-red-200">
+                    {quoteError}
+                  </p>
+                )}
+
+                {receivePreview !== null && toAsset && (
+                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-950/25 px-4 py-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-400/90">
+                      Estimated output
+                    </p>
+                    <p className="mt-2 font-mono text-xl font-medium tracking-tight text-emerald-50">
+                      {receivePreview}{" "}
+                      <span className="text-emerald-400/90">{toAsset.symbol}</span>
+                    </p>
+                    {quote?.mode === "mainnet" && (
+                      <p className="mt-3 text-[12px] text-zinc-500">
+                        Impact (API): {quote.simulation.priceImpact}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {quote?.mode === "testnet" && (
+                  <div className="rounded-xl border border-amber-500/25 bg-amber-950/20 px-4 py-4 backdrop-blur-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-400/95">
+                      Testnet execution
+                    </p>
+                    <p className="mt-2 text-[13px] leading-relaxed text-amber-100/88">
+                      No REST simulation on testnet. The signed swap follows STON’s
+                      documented CPI router with{" "}
+                      <code className="rounded-md bg-black/35 px-1.5 py-0.5 font-mono text-[12px] text-amber-200">
+                        minAsk = 1
+                      </code>
+                      — confirm details in your wallet before approving.
+                    </p>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={!quote || !wallet || busy !== null}
+                  onClick={() => void runSwap()}
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] py-3.5 text-[15px] font-semibold text-zinc-100 shadow-inner shadow-black/30 backdrop-blur-sm transition hover:border-emerald-500/35 hover:bg-emerald-500/10 hover:text-emerald-50 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  {busy === "swap" ? "Awaiting wallet…" : "Swap in wallet"}
+                </button>
+
+                {!wallet && (
+                  <p className="text-center text-[12px] leading-relaxed text-zinc-500">
+                    Connect your wallet above to review and sign the transaction.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer className="mt-auto pt-12 text-center text-[11px] leading-relaxed text-zinc-600">
+          {network === "mainnet"
+            ? "Routing data from STON.fi API (mainnet)."
+            : "Testnet uses documented STON DEX v2.1 contracts—not the REST API."}{" "}
+          Verify every amount in your wallet before confirming.
+        </footer>
+      </div>
     </div>
   );
 }

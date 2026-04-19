@@ -1,20 +1,15 @@
 import Link from "next/link";
 
+import { AppBackground } from "@/components/app-background";
+
 export function LandingPage() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-zinc-950">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(16,185,129,0.22),transparent_55%),radial-gradient(ellipse_60%_40%_at_100%_50%,rgba(59,130,246,0.06),transparent),radial-gradient(ellipse_50%_35%_at_0%_80%,rgba(16,185,129,0.08),transparent)]"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(9,9,11,0)_0%,#09090b_45%,#09090b_100%)]"
-      />
+      <AppBackground />
 
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-8">
-        <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-700 text-lg font-bold text-emerald-950 shadow-lg shadow-emerald-900/40">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-300 via-emerald-500 to-teal-700 text-base font-bold text-emerald-950 shadow-lg shadow-emerald-950/35 ring-1 ring-white/15">
             S
           </span>
           <div className="leading-tight">
@@ -29,7 +24,7 @@ export function LandingPage() {
         <nav className="flex items-center gap-6 text-sm">
           <Link
             href="/swap"
-            className="rounded-full bg-emerald-500 px-5 py-2.5 font-semibold text-emerald-950 shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400"
+            className="rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-600 px-6 py-2.5 font-semibold text-emerald-950 shadow-[0_12px_36px_-12px_rgba(16,185,129,0.55)] ring-1 ring-white/15 transition hover:brightness-110"
           >
             Open app
           </Link>
@@ -62,7 +57,7 @@ export function LandingPage() {
           <div className="mt-12 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link
               href="/swap"
-              className="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-500 px-10 py-4 text-base font-semibold text-emerald-950 shadow-xl shadow-emerald-900/40 transition hover:bg-emerald-400 sm:w-auto"
+              className="inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-600 px-10 py-4 text-base font-semibold text-emerald-950 shadow-[0_20px_50px_-15px_rgba(16,185,129,0.55)] ring-1 ring-white/15 transition hover:brightness-110 sm:w-auto"
             >
               Start swapping
             </Link>
