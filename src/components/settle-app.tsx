@@ -261,11 +261,11 @@ export function SettleApp() {
     "w-full cursor-pointer rounded-xl border border-white/10 bg-zinc-950/70 px-4 py-3.5 text-[15px] leading-snug text-zinc-100 shadow-inner shadow-black/30 outline-none transition placeholder:text-zinc-600 focus:border-emerald-500/45 focus:ring-2 focus:ring-emerald-500/15";
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-zinc-950">
+    <div className="relative min-h-[100dvh] overflow-hidden bg-zinc-950">
       <AppBackground />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[28rem] flex-col px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <nav className="mb-10 flex items-center justify-between gap-4">
+      <div className="relative z-10 mx-auto flex h-[100dvh] w-full max-w-7xl flex-col px-4 pt-4 sm:px-6 sm:pt-5 lg:px-10">
+        <nav className="mb-5 flex shrink-0 items-center justify-between gap-4 sm:mb-6">
           <Link
             href="/"
             className="group flex items-center gap-3.5 rounded-2xl outline-none ring-emerald-500/30 ring-offset-2 ring-offset-zinc-950 transition focus-visible:ring-2"
@@ -287,7 +287,9 @@ export function SettleApp() {
           </div>
         </nav>
 
-        <header className="mb-8 space-y-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-y-contain pb-4 [scrollbar-gutter:stable] sm:gap-6 lg:pb-6">
+        <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-6 lg:gap-8 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:gap-12 2xl:grid-cols-[minmax(0,24rem)_minmax(0,1.1fr)]">
+        <header className="min-w-0 space-y-3 sm:space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300/95">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
@@ -324,10 +326,10 @@ export function SettleApp() {
               </button>
             </div>
           </div>
-          <h1 className="bg-gradient-to-b from-white via-zinc-100 to-zinc-500 bg-clip-text text-3xl font-semibold leading-[1.15] tracking-tight text-transparent sm:text-[2rem]">
+          <h1 className="bg-gradient-to-b from-white via-zinc-100 to-zinc-500 bg-clip-text text-2xl font-semibold leading-[1.15] tracking-tight text-transparent sm:text-3xl xl:text-[2rem]">
             Cross-token swap
           </h1>
-          <p className="max-w-prose text-[15px] leading-relaxed text-zinc-400">
+          <p className="max-w-xl text-[14px] leading-relaxed text-zinc-400 sm:text-[15px]">
             Spend the asset in your wallet; settlement is routed through STON.fi
             so your counterparty can receive a different token on TON.
           </p>
@@ -357,19 +359,20 @@ export function SettleApp() {
           )}
         </header>
 
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
         {assetsError && (
           <div
             role="alert"
-            className="mb-6 rounded-2xl border border-red-500/35 bg-red-950/35 px-4 py-3 text-[13px] text-red-100 backdrop-blur-sm"
+            className="rounded-2xl border border-red-500/35 bg-red-950/35 px-4 py-3 text-[13px] text-red-100 backdrop-blur-sm"
           >
             {assetsError}
           </div>
         )}
 
-        <section className="rounded-[1.35rem] border border-white/[0.09] bg-white/[0.035] p-1 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
+        <section className="rounded-[1.35rem] border border-white/[0.09] bg-white/[0.035] p-1 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl xl:sticky xl:top-0">
           <div className="rounded-[1.15rem] bg-gradient-to-b from-white/[0.06] to-transparent p-[1px]">
-            <div className="rounded-[1.1rem] bg-zinc-950/55 px-4 pb-6 pt-5 sm:px-6">
-              <div className="mb-6 flex items-center justify-between gap-3 border-b border-white/[0.06] pb-5">
+            <div className="rounded-[1.1rem] bg-zinc-950/55 px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/[0.06] pb-4 sm:mb-5 sm:pb-5">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-500">
                     Route
@@ -388,7 +391,7 @@ export function SettleApp() {
                 </div>
               </div>
 
-              <div className="space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 <div className="space-y-2">
                   <label className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
@@ -540,8 +543,11 @@ export function SettleApp() {
             </div>
           </div>
         </section>
+        </div>
+        </div>
+        </div>
 
-        <footer className="mt-auto pt-12 text-center text-[11px] leading-relaxed text-zinc-600">
+        <footer className="shrink-0 border-t border-white/[0.06] bg-zinc-950/80 py-3 text-center text-[11px] leading-relaxed text-zinc-600 backdrop-blur-sm sm:py-4">
           {network === "mainnet"
             ? "Routing data from STON.fi API (mainnet)."
             : "Testnet uses documented STON DEX v2.1 contracts—not the REST API."}{" "}
