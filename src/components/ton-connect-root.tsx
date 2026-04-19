@@ -10,7 +10,10 @@ function resolveManifestUrl(): string {
 
 export function TonConnectRoot({ children }: { children: React.ReactNode }) {
   return (
-    <TonConnectUIProvider manifestUrl={resolveManifestUrl()}>
+    <TonConnectUIProvider
+      manifestUrl={resolveManifestUrl()}
+      analytics={{ mode: "off" }}
+    >
       {children}
     </TonConnectUIProvider>
   );

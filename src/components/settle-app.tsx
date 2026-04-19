@@ -22,6 +22,11 @@ import {
   type TonNetwork,
   writeStoredTonNetwork,
 } from "@/lib/ston/network";
+import {
+  explainTestnetContractError,
+  isSupportedTestnetRoute,
+  TESTNET_ROUTE_HINT,
+} from "@/lib/ston/testnet-routes";
 import { TESTNET_STON_ASSETS } from "@/lib/ston/testnet-assets";
 import type { AppAsset, SwapQuote } from "@/lib/ston/types";
 import { AppBackground } from "@/components/app-background";
@@ -171,6 +176,10 @@ export function SettleApp() {
     }
 
     if (network === "testnet") {
+      if (!isSupportedTestnetRoute(fromKey, toKey)) {
+        setQuoteError(TESTNET_ROUTE_HINT);
+        return;
+      }
       /** STON REST API does not simulate testnet — match official docs (`minAskAmount: "1"`). */
       setQuote({
         mode: "testnet",
@@ -210,6 +219,22 @@ export function SettleApp() {
   const runSwap = useCallback(async () => {
     if (!quote || !wallet || !fromAsset || !toAsset) return;
 
+    if (quote.mode === "testnet") {
+      if (!isSupportedTestnetRoute(fromKey, toKey)) {
+        setQuoteError(TESTNET_ROUTE_HINT);
+        return;
+      }
+      if (
+        fromKey !== quote.offerAddress ||
+        toKey !== quote.askAddress
+      ) {
+        setQuoteError(
+          "Tokens changed since the last quote. Press “Prepare quote” again.",
+        );
+        return;
+      }
+    }
+
     let kind: SwapKind;
     if (fromAsset.kind === "Ton") {
       kind = "ton-to-jetton";
@@ -240,11 +265,34 @@ export function SettleApp() {
         );
       }
     } catch (e) {
-      setQuoteError(e instanceof Error ? e.message : "Swap failed.");
+      const raw = e instanceof Error ? e.message : "Swap failed.";
+      setQuoteError(
+        quote.mode === "testnet"
+          ? explainTestnetContractError(raw)
+          : raw,
+      );
     } finally {
       setBusy(null);
     }
-  }, [fromAsset, quote, toAsset, tonClient, tonConnectUI, wallet]);
+  }, [
+    fromAsset,
+    fromKey,
+    quote,
+    toAsset,
+    toKey,
+    tonClient,
+    tonConnectUI,
+    wallet,
+  ]);
+
+  const testnetRouteOk =
+    network !== "testnet" ||
+    isSupportedTestnetRoute(fromKey, toKey);
+
+  const testnetQuoteMismatch =
+    network === "testnet" &&
+    quote?.mode === "testnet" &&
+    (fromKey !== quote.offerAddress || toKey !== quote.askAddress);
 
   const receivePreview =
     quote?.mode === "mainnet" && toAsset
@@ -353,6 +401,12 @@ export function SettleApp() {
                     minAsk
                   </code>
                   . Use small amounts.
+                </li>
+                <li>
+                  Use pool routes from the docs: <strong className="text-amber-50">TON ↔ TesREED</strong>,{" "}
+                  <strong className="text-amber-50">TesREED ↔ TestBlue</strong>,{" "}
+                  <strong className="text-amber-50">TestBlue → TON</strong>—not TON → TestBlue
+                  directly.
                 </li>
               </ul>
             </div>
@@ -475,9 +529,19 @@ export function SettleApp() {
                   />
                 </div>
 
+                {network === "testnet" && !testnetRouteOk && (
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-950/25 px-3 py-3 text-[13px] leading-relaxed text-amber-100/95">
+                    {TESTNET_ROUTE_HINT}
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  disabled={busy !== null || !assets.length}
+                  disabled={
+                    busy !== null ||
+                    !assets.length ||
+                    !testnetRouteOk
+                  }
                   onClick={() => void runQuote()}
                   className="relative w-full overflow-hidden rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-600 py-3.5 text-[15px] font-semibold text-emerald-950 shadow-[0_16px_40px_-12px_rgba(16,185,129,0.55)] transition hover:brightness-[1.05] disabled:cursor-not-allowed disabled:opacity-35"
                 >
@@ -487,7 +551,7 @@ export function SettleApp() {
                 </button>
 
                 {quoteError && (
-                  <p className="rounded-xl border border-red-500/30 bg-red-950/25 px-3 py-2.5 text-[13px] text-red-200">
+                  <p className="whitespace-pre-wrap rounded-xl border border-red-500/30 bg-red-950/25 px-3 py-2.5 text-[13px] leading-relaxed text-red-200">
                     {quoteError}
                   </p>
                 )}
@@ -527,7 +591,13 @@ export function SettleApp() {
 
                 <button
                   type="button"
-                  disabled={!quote || !wallet || busy !== null}
+                  disabled={
+                    !quote ||
+                    !wallet ||
+                    busy !== null ||
+                    !testnetRouteOk ||
+                    testnetQuoteMismatch
+                  }
                   onClick={() => void runSwap()}
                   className="w-full rounded-xl border border-white/15 bg-white/[0.06] py-3.5 text-[15px] font-semibold text-zinc-100 shadow-inner shadow-black/30 backdrop-blur-sm transition hover:border-emerald-500/35 hover:bg-emerald-500/10 hover:text-emerald-50 disabled:cursor-not-allowed disabled:opacity-35"
                 >
