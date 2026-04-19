@@ -26,6 +26,9 @@ export function isSupportedTestnetRoute(fromKey: string, toKey: string): boolean
 export const TESTNET_ROUTE_HINT =
   "Use routes that match STON’s testnet docs: TON ↔ TesREED, TesREED ↔ TestBlue, TestBlue → TON. There is no direct TON → TestBlue pool—choose TesREED as the receive token when spending TON.";
 
+const RPC_MISMATCH_HINT =
+  "If you set NEXT_PUBLIC_TON_HTTP_ENDPOINT to mainnet Toncenter, testnet swaps still query mainnet and jetton/router get-methods fail. Remove that single override or set NEXT_PUBLIC_TON_HTTP_ENDPOINT_TESTNET=https://testnet.toncenter.com/api/v2/jsonRPC (keep the API key).";
+
 export function explainTestnetContractError(message: string): string {
   const lower = message.toLowerCase();
   if (
@@ -33,7 +36,7 @@ export function explainTestnetContractError(message: string): string {
     lower.includes("exit code: 9") ||
     lower.includes("unable to execute get method")
   ) {
-    return `${message}\n\n${TESTNET_ROUTE_HINT}`;
+    return `${message}\n\n${TESTNET_ROUTE_HINT}\n\n${RPC_MISMATCH_HINT}`;
   }
   return message;
 }

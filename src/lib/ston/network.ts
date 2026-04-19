@@ -9,6 +9,16 @@ export const NETWORK_STORAGE_KEY = "settle-ton-network";
 const DEFAULT_MAINNET_RPC = "https://toncenter.com/api/v2/jsonRPC";
 const DEFAULT_TESTNET_RPC = "https://testnet.toncenter.com/api/v2/jsonRPC";
 
+/** Hostname hints that an RPC URL points at TON testnet (not mainnet). */
+function isLikelyTestnetRpc(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host.includes("testnet") || host.includes("sandbox");
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Build-time default when no saved preference exists yet.
  * `NEXT_PUBLIC_TON_NETWORK=mainnet` favors mainnet; otherwise testnet.
@@ -43,11 +53,29 @@ export function writeStoredTonNetwork(network: TonNetwork): void {
   }
 }
 
+/**
+ * Resolves JSON-RPC HTTP URL for the SDK `Client`.
+ *
+ * **Important:** A single `NEXT_PUBLIC_TON_HTTP_ENDPOINT` must not be used for both chains.
+ * If that env points at mainnet Toncenter, testnet mode would still query mainnet and
+ * hardcoded testnet contract addresses fail get-methods (often `exit_code: 9`).
+ *
+ * Prefer per-network overrides, or leave defaults and set only `NEXT_PUBLIC_TONCENTER_API_KEY`.
+ */
 export function getTonRpcHttpUrl(network: TonNetwork): string {
-  if (process.env.NEXT_PUBLIC_TON_HTTP_ENDPOINT) {
-    return process.env.NEXT_PUBLIC_TON_HTTP_ENDPOINT;
+  const mainnetExplicit = process.env.NEXT_PUBLIC_TON_HTTP_ENDPOINT_MAINNET;
+  const testnetExplicit = process.env.NEXT_PUBLIC_TON_HTTP_ENDPOINT_TESTNET;
+  const legacy = process.env.NEXT_PUBLIC_TON_HTTP_ENDPOINT;
+
+  if (network === "testnet") {
+    if (testnetExplicit) return testnetExplicit;
+    if (legacy && isLikelyTestnetRpc(legacy)) return legacy;
+    return DEFAULT_TESTNET_RPC;
   }
-  return network === "testnet" ? DEFAULT_TESTNET_RPC : DEFAULT_MAINNET_RPC;
+
+  if (mainnetExplicit) return mainnetExplicit;
+  if (legacy && !isLikelyTestnetRpc(legacy)) return legacy;
+  return DEFAULT_MAINNET_RPC;
 }
 
 export function createStonApiClient(): StonApiClient {
